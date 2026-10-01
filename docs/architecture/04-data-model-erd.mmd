@@ -1,0 +1,49 @@
+---
+title: Data Model ERD - Mongoose Schemas & Relationships
+---
+erDiagram
+    User ||--o{ Venue : "owns (1:N ownerId)"
+    User ||--o{ Booking : "books (1:N userId)"
+    User ||--o{ Booking : "manages (1:N ownerId)"
+    Venue ||--o{ Booking : "has (1:N venueId)"
+
+    User {
+        ObjectId _id PK
+        String name "required, trim"
+        String email "required, unique, lowercase, trim"
+        String passwordHash "required, select: false"
+        String role "enum: ['user', 'owner'], default: 'user'"
+        Date createdAt "default: Date.now"
+    }
+
+    Venue {
+        ObjectId _id PK
+        String name "required, trim"
+        String location "required, trim, indexed"
+        Number capacity "required, min: 0"
+        Number pricePerDay "required, min: 0, indexed"
+        String description "required"
+        StringArray services "default: []"
+        ObjectId ownerId FK "ref: User, required, indexed"
+        StringArray images "Cloudinary URLs"
+        Date createdAt "default: Date.now"
+    }
+
+    Booking {
+        ObjectId _id PK
+        ObjectId userId FK "ref: User, required, indexed"
+        ObjectId venueId FK "ref: Venue, required, indexed"
+        ObjectId ownerId FK "ref: User, denormalized, indexed"
+        String title "required, trim"
+        String notes "optional, trim, default: ''"
+        Date eventDate "required, UTC midnight"
+        Number totalPrice "required, snapshot of pricePerDay"
+        String status "enum: ['pending', 'approved', 'rejected', 'cancelled'], default: 'pending', indexed"
+        Object venueSnapshot "embedded: { name, location }"
+        Date createdAt "default: Date.now"
+    }
+
+%% Notable Indexes & Rules:
+%% 1. User: email unique index ({ email: 1 }, unique: true)
+%% 2. Venue: indexes on location, pricePerDay, ownerId
+%% 3. Booking: Partial unique index -> { venueId: 1, eventDate: 1 }, { unique: true, partialFilterExpression: { status: "approved" } }

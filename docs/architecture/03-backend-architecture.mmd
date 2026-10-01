@@ -1,0 +1,69 @@
+---
+title: Backend Architecture & Request Pipeline
+---
+flowchart TB
+    entry["server.js (HTTP Server & DB Connect)"] --> app["app.js (Express 5 App)"]
+
+    subgraph Pipeline [" Express Middleware Pipeline (Strict Order) "]
+        m1["1. helmet() Security Headers"]
+        m2["2. cors() Origin Filter & Exposed Headers"]
+        m3["3. express.json() Body Parser"]
+        m4["4. Express Routers (/api/auth, /api/venues, /api/bookings, /api/owner)"]
+        m5["5. Catch-all 404 Handler (ApiError 404)"]
+        m6["6. Central Error Handler (errorHandler.js)"]
+    end
+
+    app --> m1 --> m2 --> m3 --> m4 --> m5 --> m6
+
+    subgraph Routers [" Router Middleware Chains "]
+        authR["authRoutes.js\n- rateLimit (10 req / 15m)\n- validate({ body })"]
+        venueR["venueRoutes.js\n- protect & authorize('owner')\n- upload.array('images', 5)\n- validate({ query/body })"]
+        bookingR["bookingRoutes.js\n- protect & authorize('user'|'owner')\n- validate({ query/body })"]
+        ownerR["ownerRoutes.js\n- protect & authorize('owner')"]
+    end
+
+    m4 --> authR & venueR & bookingR & ownerR
+
+    subgraph Controllers [" Controllers "]
+        authC["authController.js\n(register, login, me)"]
+        venueC["venueController.js\n(getVenues, getVenueById, createVenue, updateVenue, deleteVenue)"]
+        bookingC["bookingController.js\n(createBooking, getUserBookings, getOwnerBookings, reviewBookingStatus, cancelBooking)"]
+        ownerC["ownerController.js\n(getOwnerStats)"]
+    end
+
+    authR --> authC
+    venueR --> venueC
+    bookingR --> bookingC
+    ownerR --> ownerC
+
+    subgraph Services_Utils [" Services & Helpers "]
+        availSvc["availability.js\n(getBookedDates, isDateAvailable)"]
+        datesUtil["dates.js\n(parseDateOnly, isPast)"]
+        tokenUtil["token.js\n(signToken, verifyToken)"]
+        escapeUtil["escapeRegex.js"]
+    end
+
+    venueC --> availSvc & escapeUtil
+    bookingC --> availSvc & datesUtil
+    authC & authR --> tokenUtil
+
+    subgraph Models [" Mongoose Models & MongoDB Atlas "]
+        userM[("User Model\n(name, email, passwordHash, role)")]
+        venueM[("Venue Model\n(name, location, pricePerDay, capacity, ownerId)")]
+        bookingM[("Booking Model\n(userId, venueId, ownerId, status, eventDate)\n[Partial Unique Index]")]
+    end
+
+    authC --> userM
+    venueC --> venueM & bookingM
+    bookingC --> bookingM & venueM & userM
+    ownerC --> venueM & bookingM
+
+    classDef core fill:#EBDCF7,stroke:#0A0A0B,stroke-width:2px,color:#0A0A0B
+    classDef router fill:#D6ECFB,stroke:#0A0A0B,stroke-width:2px,color:#0A0A0B
+    classDef ctrl fill:#FCE6CE,stroke:#0A0A0B,stroke-width:2px,color:#0A0A0B
+    classDef model fill:#CDF2BE,stroke:#0A0A0B,stroke-width:2px,color:#0A0A0B
+
+    class entry,app,m1,m2,m3,m4,m5,m6 core
+    class authR,venueR,bookingR,ownerR router
+    class authC,venueC,bookingC,ownerC ctrl
+    class userM,venueM,bookingM model

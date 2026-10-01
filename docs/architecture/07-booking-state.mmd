@@ -1,0 +1,29 @@
+---
+title: Booking State Machine & Allowed Transitions
+---
+stateDiagram-v2
+    [*] --> pending : User creates request\n(POST /api/bookings)
+
+    pending --> approved : Owner approves\n(PATCH /api/bookings/:id/status)\n[Enforces partial unique index]
+    pending --> rejected : Owner rejects\n(PATCH /api/bookings/:id/status)
+    pending --> rejected : System auto-rejects\n(When competing request is approved)
+    pending --> cancelled : User cancels\n(PATCH /api/bookings/:id/cancel)
+    pending --> cancelled : System auto-cancels\n(When venue is deleted by owner)
+
+    approved --> cancelled : User cancels\n(PATCH /api/bookings/:id/cancel)\n[Frees date for future requests]
+
+    approved --> [*] : Terminal State\n(Active / Historical)
+    rejected --> [*] : Terminal State
+    cancelled --> [*] : Terminal State
+
+    note right of pending
+        Pending state allows:
+        - Owner: approve or reject
+        - User: cancel
+    end note
+
+    note right of approved
+        Approved state allows:
+        - User: cancel
+        - Blocks date in availability service
+    end note

@@ -1,0 +1,42 @@
+---
+title: Deployment Infrastructure & Environment Variables
+---
+flowchart TB
+    subgraph VCS [" Version Control & CI/CD "]
+        github["GitHub Repository\n(Vardhan2006/event-management)\n[Branch: event-ui]"]
+        ci["GitHub Actions CI Workflow\n(.github/workflows/ci.yml)\n- Frontend Build Test\n- Backend Start Test"]
+    end
+
+    subgraph FrontendHost [" Vercel Deployment "]
+        vercel["Vercel Production Edge Platform\n(React SPA Static Build)\nhttps://event-management-chi-beige.vercel.app"]
+        f_env["Frontend Environment Variables:\n- REACT_APP_API_URL"]
+    end
+
+    subgraph BackendHost [" Render Deployment "]
+        render["Render Web Service\n(Node.js App Server / Express)\nCommand: npm start"]
+        b_env["Backend Environment Variables:\n- PORT\n- NODE_ENV\n- CLIENT_ORIGIN\n- MONGO_URI\n- JWT_SECRET\n- JWT_EXPIRES_IN\n- CLOUD_NAME\n- CLOUD_API_KEY\n- CLOUD_API_SECRET"]
+    end
+
+    subgraph CloudServices [" Database & Storage Managed Services "]
+        atlas[("MongoDB Atlas\nManaged Database Cluster\n(replica set / TLS encryption)")]
+        cloudinary["Cloudinary Media Storage\nImage Optimization & CDN Delivery"]
+    end
+
+    github -->|"Push / PR Trigger"| ci
+    github -->|"Auto-deploy Webhook"| vercel
+    github -->|"Auto-deploy Webhook"| render
+
+    vercel --- f_env
+    render --- b_env
+
+    vercel -->|"HTTPS Requests"| render
+    render -->|"Mongoose TLS Connection\n(MONGO_URI)"| atlas
+    render -->|"Cloudinary API Uploads\n(CLOUD_NAME, CLOUD_API_KEY, CLOUD_API_SECRET)"| cloudinary
+
+    classDef githubStyle fill:#D6ECFB,stroke:#0A0A0B,stroke-width:2px,color:#0A0A0B
+    classDef hostStyle fill:#EBDCF7,stroke:#0A0A0B,stroke-width:2px,color:#0A0A0B
+    classDef cloudStyle fill:#CDF2BE,stroke:#0A0A0B,stroke-width:2px,color:#0A0A0B
+
+    class github,ci githubStyle
+    class vercel,render hostStyle
+    class atlas,cloudinary cloudStyle

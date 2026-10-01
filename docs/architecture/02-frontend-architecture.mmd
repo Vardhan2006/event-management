@@ -1,0 +1,66 @@
+---
+title: Frontend Architecture - React SPA
+---
+flowchart TB
+    subgraph UI_Layer [" Pages & Routes (React Router v7) "]
+        app["App.jsx (Root Shell Layout)"]
+        nav["Navbar & Footer Shell"]
+        routes["AppRoutes.jsx"]
+        
+        subgraph ProtectedRoutes [" Guarded Routes (ProtectedRoute) "]
+            ownerDash["OwnerDashboard.jsx\n(/owner-dashboard)"]
+            userBookings["MyBookings.jsx\n(/my-bookings)"]
+        end
+
+        subgraph PublicPages [" Public Pages "]
+            home["Home.jsx (/)"]
+            venuesPage["Venues.jsx (/venues)"]
+            detailsPage["VenueDetails.jsx (/venues/:id)"]
+            loginPage["Login.jsx (/login)"]
+            regPage["Register.jsx (/register)"]
+        end
+    end
+
+    subgraph Components [" Shared UI Components "]
+        venueCard["VenueCard.jsx"]
+        venueFormModal["VenueForm.jsx (Modal Overlay)"]
+        bookingCard["BookingCard.jsx"]
+        loader["Loader.jsx"]
+    end
+
+    subgraph State_Layer [" Global State & Context "]
+        authCtx["AuthContext.jsx\n(user, token, loading, login, register, logout)"]
+        localStorage[("Browser localStorage\n('token')")]
+    end
+
+    subgraph Service_Layer [" API Service Layer "]
+        apiClient["api.js (Axios Instance)\n- Request Interceptor: Attach Bearer Token\n- Response Interceptor: Auto-remove token on 401"]
+        authSvc["authService.js\n(/auth/login, /auth/register, /auth/me)"]
+        venueSvc["venueService.js\n(/venues, /venues/meta, /venues/mine, /venues/:id, /venues/:id/availability)"]
+        bookingSvc["bookingService.js\n(/bookings, /bookings/mine, /bookings/owner, /bookings/:id/status, /owner/stats)"]
+    end
+
+    app --> nav
+    app --> routes
+    routes --> PublicPages
+    routes --> ProtectedRoutes
+
+    loginPage & regPage & ownerDash & userBookings & detailsPage --> authCtx
+    authCtx <--> localStorage
+
+    venuesPage & home --> venueCard
+    ownerDash --> venueCard & venueFormModal & bookingCard
+    userBookings --> bookingCard
+
+    PublicPages & ProtectedRoutes --> venueSvc & bookingSvc & authSvc
+    authSvc & venueSvc & bookingSvc --> apiClient
+
+    classDef page fill:#D6ECFB,stroke:#0A0A0B,stroke-width:2px,color:#0A0A0B
+    classDef component fill:#EBDCF7,stroke:#0A0A0B,stroke-width:2px,color:#0A0A0B
+    classDef state fill:#CDF2BE,stroke:#0A0A0B,stroke-width:2px,color:#0A0A0B
+    classDef service fill:#FCE6CE,stroke:#0A0A0B,stroke-width:2px,color:#0A0A0B
+
+    class home,venuesPage,detailsPage,loginPage,regPage,ownerDash,userBookings page
+    class venueCard,venueFormModal,bookingCard,loader component
+    class authCtx,localStorage state
+    class apiClient,authSvc,venueSvc,bookingSvc service

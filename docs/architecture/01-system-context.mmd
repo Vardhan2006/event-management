@@ -1,0 +1,41 @@
+---
+title: System Context Diagram - EventFlow Platform
+---
+flowchart TB
+    subgraph Users [" Users & Actors "]
+        visitor["Unauthenticated Visitor\n(Browse venues & availability)"]
+        customer["Event Customer\n(Role: user - Book venues)"]
+        owner["Venue Owner\n(Role: owner - Manage venues)"]
+    end
+
+    subgraph FrontendApp [" Frontend Layer "]
+        spa["React SPA\n(React 19, React Router v7)\n[Hosted on Vercel]"]
+    end
+
+    subgraph BackendApp [" Backend Layer "]
+        api["Node.js / Express 5 API\n(REST API, JWT Auth, Zod Validation)\n[Hosted on Render]"]
+    end
+
+    subgraph ExternalServices [" Storage & External Services "]
+        db[("MongoDB Atlas\n(Users, Venues, Bookings)")]
+        cloud["Cloudinary\n(Image Asset Storage)"]
+    end
+
+    visitor -->|"HTTP GET /venues"| spa
+    customer -->|"Auth & Booking Requests"| spa
+    owner -->|"Venue Management & Reviews"| spa
+
+    spa -->|"HTTPS REST API /api/*\n(Bearer JWT Header)"| api
+
+    api -->|"Mongoose ODM\n(Queries & Transactions)"| db
+    api -->|"Multer Cloudinary Storage\n(Multipart Image Uploads)"| cloud
+
+    classDef user fill:#F9DCE8,stroke:#0A0A0B,stroke-width:2px,color:#0A0A0B
+    classDef frontend fill:#D6ECFB,stroke:#0A0A0B,stroke-width:2px,color:#0A0A0B
+    classDef backend fill:#EBDCF7,stroke:#0A0A0B,stroke-width:2px,color:#0A0A0B
+    classDef external fill:#CDF2BE,stroke:#0A0A0B,stroke-width:2px,color:#0A0A0B
+
+    class visitor,customer,owner user
+    class spa frontend
+    class api backend
+    class db,cloud external

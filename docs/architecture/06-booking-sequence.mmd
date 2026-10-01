@@ -1,0 +1,60 @@
+---
+title: Booking Lifecycle & Concurrency Sequence Diagram
+---
+sequenceDiagram
+    autonumber
+    actor Customer as User (Customer)
+    actor Owner as Venue Owner
+    participant API as Express API
+    participant Avail as Availability Service
+    participant BookDB as MongoDB (Bookings Collection)
+
+    %% 1. CHECK AVAILABILITY
+    rect rgb(214, 236, 251)
+        note over Customer, BookDB: 1. Check Availability
+        Customer->>API: GET /api/venues/:id/availability?month=2026-10
+        API->>Avail: getBookedDates(venueId, 2026, 10)
+        Avail->>BookDB: Booking.find({ venueId, status: "approved", eventDate in month })
+        BookDB-->>API: Array of approved dates
+        API-->>Customer: 200 OK { venueId, month, bookedDates: ["2026-10-15"] }
+    end
+
+    %% 2. CREATE BOOKING REQUEST
+    rect rgb(246, 230, 252)
+        note over Customer, BookDB: 2. Request Booking
+        Customer->>API: POST /api/bookings (title, eventDate, venueId, notes)
+        API->>BookDB: Check if date is approved or user has pending request
+        alt Date already approved or user has pending request
+            API-->>Customer: 409 Conflict (DATE_UNAVAILABLE / DUPLICATE_REQUEST)
+        else Date free
+            API->>BookDB: Booking.create({ status: "pending", venueSnapshot... })
+            BookDB-->>API: New Booking Document
+            API-->>Customer: 201 Created (Booking JSON)
+        end
+    end
+
+    %% 3. OWNER APPROVAL & CONCURRENCY / AUTO-REJECT
+    rect rgb(205, 242, 190)
+        note over Owner, BookDB: 3. Owner Review & Approval (Concurrency Safe)
+        Owner->>API: PATCH /api/bookings/:id/status (body: { status: "approved" })
+        API->>BookDB: Booking.findById(id) & verify ownerId
+        API->>BookDB: booking.save() [Triggers Partial Unique Index check]
+        alt Competing request was approved first (Mongo Index 11000)
+            BookDB-->>API: Duplicate Key Error (E11000)
+            API-->>Owner: 409 Conflict { error: { code: "DATE_ALREADY_BOOKED" } }
+        else Approval Successful
+            API->>BookDB: Booking.updateMany({ venueId, eventDate, status: "pending", _id != id }, { status: "rejected" })
+            note over API, BookDB: Auto-rejects all competing pending requests for date
+            API-->>Owner: 200 OK (Approved Booking)
+        end
+    end
+
+    %% 4. USER CANCELLATION
+    rect rgb(249, 220, 232)
+        note over Customer, BookDB: 4. User Cancellation (Frees Date)
+        Customer->>API: PATCH /api/bookings/:id/cancel
+        API->>BookDB: Booking.findById(id) & verify userId
+        API->>BookDB: booking.status = "cancelled" -> save()
+        note over BookDB: Date is now free for new approvals
+        API-->>Customer: 200 OK (Cancelled Booking)
+    end

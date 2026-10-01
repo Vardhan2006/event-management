@@ -1,0 +1,69 @@
+---
+title: Authentication Sequence Diagram
+---
+sequenceDiagram
+    autonumber
+    actor Client as User / Browser
+    participant Context as AuthContext / React SPA
+    participant API as Express API (/api/auth)
+    participant AuthMW as protect Middleware
+    participant UserDB as MongoDB (Users Collection)
+
+    %% 1. REGISTER
+    rect rgb(246, 230, 252)
+        note over Client, UserDB: Registration Flow
+        Client->>Context: register({ name, email, password, role })
+        Context->>API: POST /api/auth/register (JSON body)
+        API->>UserDB: User.findOne({ email })
+        alt Email already taken
+            API-->>Client: 409 Conflict { error: { code: "EMAIL_TAKEN" } }
+        else Email available
+            API->>API: bcrypt.hash(password, 12)
+            API->>UserDB: User.create({ name, email, passwordHash, role })
+            API->>API: jwt.sign({ id, role }, JWT_SECRET, { expiresIn: '7d' })
+            API-->>Context: 201 Created { token, user }
+            Context->>Context: localStorage.setItem('token', token) & setUser(user)
+            Context-->>Client: Navigate to role dashboard
+        end
+    end
+
+    %% 2. LOGIN
+    rect rgb(214, 236, 251)
+        note over Client, UserDB: Login Flow
+        Client->>Context: login(email, password)
+        Context->>API: POST /api/auth/login
+        API->>UserDB: User.findOne({ email }).select('+passwordHash')
+        API->>API: bcrypt.compare(password, user.passwordHash)
+        alt Invalid credentials
+            API-->>Client: 401 Unauthorized { error: { code: "INVALID_CREDENTIALS" } }
+        else Valid credentials
+            API->>API: jwt.sign({ id, role }, JWT_SECRET)
+            API-->>Context: 200 OK { token, user }
+            Context->>Context: localStorage.setItem('token', token) & setUser(user)
+            Context-->>Client: Navigate to dashboard
+        end
+    end
+
+    %% 3. AUTHENTICATED REQUEST & 401 EXPIRY HANDLER
+    rect rgb(205, 242, 190)
+        note over Client, UserDB: Authenticated Request & 401 Expiry Flow
+        Client->>API: GET /api/auth/me (Header: Authorization: Bearer <token>)
+        API->>AuthMW: protect middleware validates header & token
+        AuthMW->>API: jwt.verify(token, JWT_SECRET)
+        alt Token invalid or expired
+            API-->>Client: 401 Unauthorized { error: { code: "UNAUTHORIZED" } }
+            Client->>Context: api.js interceptor removes token from localStorage
+            Context-->>Client: Redirect to /login
+        else Token valid & user exists
+            AuthMW->>UserDB: User.findById(decoded.id)
+            API-->>Client: 200 OK { user }
+        end
+    end
+
+    %% 4. LOGOUT
+    rect rgb(249, 220, 232)
+        note over Client, Context: Client Logout Flow
+        Client->>Context: logout()
+        Context->>Context: localStorage.removeItem('token'), setUser(null), setToken(null)
+        Context-->>Client: Redirect to Home / Login
+    end

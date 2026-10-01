@@ -1,0 +1,44 @@
+---
+title: API Endpoint Map & Access Levels
+---
+flowchart LR
+    subgraph Public_API [" Public Access (No Token) "]
+        p1["GET /"]
+        p2["POST /api/auth/register"]
+        p3["POST /api/auth/login"]
+        p4["GET /api/venues"]
+        p5["GET /api/venues/meta"]
+        p6["GET /api/venues/:id"]
+        p7["GET /api/venues/:id/availability"]
+    end
+
+    subgraph Auth_User_API [" Authenticated Access (Any Logged-in User) "]
+        u1["GET /api/auth/me"]
+        u2["GET /api/bookings/mine"]
+        u3["GET /api/bookings/:id"]
+        u4["PATCH /api/bookings/:id/cancel"]
+    end
+
+    subgraph Customer_Only_API [" Customer Only (protect + authorize('user')) "]
+        c1["POST /api/bookings"]
+    end
+
+    subgraph Owner_Only_API [" Owner Only (protect + authorize('owner')) "]
+        o1["GET /api/venues/mine"]
+        o2["POST /api/venues (Multipart Upload)"]
+        o3["PATCH /api/venues/:id (Multipart Upload)"]
+        o4["DELETE /api/venues/:id"]
+        o5["GET /api/bookings/owner"]
+        o6["PATCH /api/bookings/:id/status"]
+        o7["GET /api/owner/stats"]
+    end
+
+    classDef public fill:#D6ECFB,stroke:#0A0A0B,stroke-width:2px,color:#0A0A0B
+    classDef auth fill:#EBDCF7,stroke:#0A0A0B,stroke-width:2px,color:#0A0A0B
+    classDef customer fill:#CDF2BE,stroke:#0A0A0B,stroke-width:2px,color:#0A0A0B
+    classDef owner fill:#FCE6CE,stroke:#0A0A0B,stroke-width:2px,color:#0A0A0B
+
+    class p1,p2,p3,p4,p5,p6,p7 public
+    class u1,u2,u3,u4 auth
+    class c1 customer
+    class o1,o2,o3,o4,o5,o6,o7 owner
